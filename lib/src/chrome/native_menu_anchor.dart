@@ -43,8 +43,8 @@ class NativeMenuAnchor extends StatelessWidget {
                   config: {'menu': encodeMenu('menu', items, {}), 'menuTitle': title},
                   onEvent: (method, arguments) {
                     final index = arguments['index'];
-                    if (method == 'menuItem' && index is int && index < items.length) {
-                      items[index].onSelected?.call();
+                    if (method == 'menuItem' && index is int) {
+                      NativeMenuItem.at(items, index)?.onSelected?.call();
                     }
                   },
                 )

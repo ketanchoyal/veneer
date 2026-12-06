@@ -355,7 +355,11 @@ class ComposerBaseView: UIView, UITextViewDelegate {
 }
 
 /// `UIMenu` from Dart menu items: `[{title, subtitle?, icon, iconSize?,
-/// destructive, checked?, enabled?}]`. Picking item `i` reports button id `"<id>.menu<i>"`.
+/// destructive, checked?, enabled?, children?, section?}]`. An item with
+/// `children` is a submenu, or with `section` an inline section headed by its
+/// title. Every item, depth-first, takes the next index (submenus, sections
+/// and dividers too, so a menu without them keeps each item's index);
+/// picking action `i` reports button id `"<id>.menu<i>"`.
 /// A `title` heads the menu, as UIKit draws a menu's title.
 @available(iOS 26.0, *)
 enum NativeMenu {
@@ -363,9 +367,21 @@ enum NativeMenu {
     _ raw: Any?, id: String, title: String? = nil, iconSize: CGFloat = 20, onSelect: @escaping (String) -> Void
   ) -> UIMenu? {
     guard let items = raw as? [[String: Any]], !items.isEmpty else { return nil }
+    var next = 0
+    let children = elements(items, id: id, iconSize: iconSize, next: &next, onSelect: onSelect)
+    return UIMenu(title: title ?? "", children: children)
+  }
+
+  /// The elements of [items], numbering each from [next] on.
+  private static func elements(
+    _ items: [[String: Any]], id: String, iconSize: CGFloat, next: inout Int,
+    onSelect: @escaping (String) -> Void
+  ) -> [UIMenuElement] {
     // Dividers split the items into inline sections, as UIKit draws them.
     var sections: [[UIMenuElement]] = [[]]
-    for (i, item) in items.enumerated() {
+    for item in items {
+      let index = next
+      next += 1
       if (item["divider"] as? Bool) == true {
         if !(sections.last?.isEmpty ?? true) { sections.append([]) }
         continue
@@ -374,7 +390,22 @@ enum NativeMenu {
       let image = NativeIconDescriptor(item["icon"]).flatMap {
         NativeIconRenderer.shared.image(for: $0, pointSize: $0.isSymbol ? nil : size)
       }
-      let action = UIAction(title: item["title"] as? String ?? "", image: image) { _ in onSelect("\(id).menu\(i)") }
+      let title = item["title"] as? String ?? ""
+      if let raw = item["children"] as? [[String: Any]] {
+        let children = elements(raw, id: id, iconSize: iconSize, next: &next, onSelect: onSelect)
+        let menu: UIMenu
+        if (item["section"] as? Bool) == true {
+          menu = UIMenu(title: title, options: .displayInline, children: children)
+        } else {
+          var options: UIMenu.Options = []
+          if (item["destructive"] as? Bool) == true { options.insert(.destructive) }
+          menu = UIMenu(title: title, image: image, options: options, children: children)
+          menu.subtitle = item["subtitle"] as? String
+        }
+        sections[sections.count - 1].append(menu)
+        continue
+      }
+      let action = UIAction(title: title, image: image) { _ in onSelect("\(id).menu\(index)") }
       action.subtitle = item["subtitle"] as? String
       var attributes: UIMenuElement.Attributes = []
       if (item["destructive"] as? Bool) == true { attributes.insert(.destructive) }
@@ -384,7 +415,7 @@ enum NativeMenu {
       sections[sections.count - 1].append(action)
     }
     sections.removeAll { $0.isEmpty }
-    if sections.count == 1 { return UIMenu(title: title ?? "", children: sections[0]) }
-    return UIMenu(title: title ?? "", children: sections.map { UIMenu(options: .displayInline, children: $0) })
+    if sections.count == 1 { return sections[0] }
+    return sections.map { UIMenu(options: .displayInline, children: $0) }
   }
 }

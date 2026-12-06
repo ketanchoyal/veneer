@@ -82,8 +82,7 @@ class _NativeContextMenuState extends State<NativeContextMenu> {
           },
           VeneerContextMenuHandlers(
             onSelected: (index) {
-              final items = widget.items;
-              if (index < items.length) items[index].onSelected?.call();
+              NativeMenuItem.at(widget.items, index)?.onSelected?.call();
             },
             onOpenChanged: (open) {
               if (mounted && open != _open) setState(() => _open = open);

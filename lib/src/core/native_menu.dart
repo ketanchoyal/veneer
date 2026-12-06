@@ -21,7 +21,40 @@ class NativeMenuItem {
     this.checked = false,
     this.enabled = true,
     this.iconSize,
-  }) : isDivider = false;
+  }) : isDivider = false,
+       isSection = false,
+       children = null;
+
+  /// A submenu: a row [title] that opens [children], as UIKit's nested
+  /// `UIMenu` does.
+  const NativeMenuItem.submenu({
+    required this.title,
+    required List<NativeMenuItem> this.children,
+    this.subtitle,
+    this.icon,
+    this.destructive = false,
+    this.enabled = true,
+    this.iconSize,
+  }) : isDivider = false,
+       isSection = false,
+       onSelected = null,
+       checked = false;
+
+  /// A section of [children] inline in the menu, set apart from the items
+  /// around it and headed by [title] where given, as UIKit's inline `UIMenu`.
+  const NativeMenuItem.section({
+    required List<NativeMenuItem> this.children,
+    String? title,
+  }) : title = title ?? '',
+       isDivider = false,
+       isSection = true,
+       subtitle = null,
+       icon = null,
+       onSelected = null,
+       destructive = false,
+       checked = false,
+       enabled = true,
+       iconSize = null;
 
   /// Separates the items before it from those after, as UIKit's inline menu
   /// sections do.
@@ -34,7 +67,9 @@ class NativeMenuItem {
       checked = false,
       enabled = true,
       iconSize = null,
-      isDivider = true;
+      isDivider = true,
+      isSection = false,
+      children = null;
 
   final String title;
 
@@ -59,6 +94,12 @@ class NativeMenuItem {
 
   final bool isDivider;
 
+  /// Whether this is a [NativeMenuItem.section].
+  final bool isSection;
+
+  /// A submenu's or a section's items; null for an action or a divider.
+  final List<NativeMenuItem>? children;
+
   Map<String, Object?> encode() => isDivider
       ? {'divider': true}
       : {
@@ -69,14 +110,36 @@ class NativeMenuItem {
           if (checked) 'checked': true,
           if (!enabled) 'enabled': false,
           if (iconSize != null) 'iconSize': iconSize,
+          if (isSection) 'section': true,
+          if (children case final children?)
+            'children': [for (final item in children) item.encode()],
         };
+
+  /// Every item of [menu], depth-first: each item, then a submenu's or a
+  /// section's children. A picked item is reported by its place here, which
+  /// for a menu without submenus or sections is its index in [menu].
+  static List<NativeMenuItem> flatten(List<NativeMenuItem> menu) => [
+    for (final item in menu) ...[
+      item,
+      if (item.children case final children?) ...flatten(children),
+    ],
+  ];
+
+  /// The item of [menu] picked as [index] (see [flatten]), or null.
+  static NativeMenuItem? at(List<NativeMenuItem>? menu, int index) {
+    if (menu == null || index < 0) return null;
+    final all = flatten(menu);
+    return index < all.length ? all[index] : null;
+  }
 }
 
 /// Encodes [menu] and registers each item's callback in [handlers] under
-/// `"<id>.menu<i>"`, the id the native side reports when it's picked.
+/// `"<id>.menu<i>"`, the id the native side reports when it's picked: `i`
+/// is the item's place in [NativeMenuItem.flatten], its index for a menu
+/// without submenus or sections.
 List<Map<String, Object?>>? encodeMenu(String id, List<NativeMenuItem>? menu, Map<String, VoidCallback?> handlers) {
   if (menu == null || menu.isEmpty) return null;
-  for (final (i, item) in menu.indexed) {
+  for (final (i, item) in NativeMenuItem.flatten(menu).indexed) {
     handlers['$id.menu$i'] = item.onSelected;
   }
   return [for (final item in menu) item.encode()];
@@ -89,6 +152,13 @@ List<Map<String, Object?>>? encodeMenu(String id, List<NativeMenuItem>? menu, Ma
 /// the lower half of the screen), an opaque surface, and dividers drawn as
 /// the thin section bands between groups.
 Future<void> showFallbackMenu(BuildContext context, List<NativeMenuItem> items, {String? title}) async {
+  // The replica has no submenus: a submenu's and a section's items show
+  // inline, set apart as a section; a pick is reported as the native menu
+  // reports it ([NativeMenuItem.flatten]).
+  final menu = items;
+  final all = NativeMenuItem.flatten(menu);
+  items = _inline(menu);
+  int indexOf(NativeMenuItem item) => all.indexWhere((other) => identical(other, item));
   const width = 250.0;
   const rowHeight = 44.0;
   const subtitledRowHeight = 58.0;
@@ -126,12 +196,12 @@ Future<void> showFallbackMenu(BuildContext context, List<NativeMenuItem> items, 
     shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
     items: [
       if (title != null) _MenuTitle(title: title, color: style.secondaryLabel, height: titleHeight),
-      for (final (i, item) in items.indexed)
+      for (final item in items)
         if (item.isDivider)
           _MenuSectionGap(color: band, height: sectionGap)
         else
           PopupMenuItem<int>(
-            value: i,
+            value: indexOf(item),
             enabled: item.enabled,
             height: heightOf(item),
             padding: EdgeInsets.only(left: hasChecks ? 8 : 16, right: 16),
@@ -139,7 +209,33 @@ Future<void> showFallbackMenu(BuildContext context, List<NativeMenuItem> items, 
           ),
     ],
   );
-  if (picked != null) items[picked].onSelected?.call();
+  if (picked != null) NativeMenuItem.at(menu, picked)?.onSelected?.call();
+}
+
+/// [menu] with each submenu's and section's items inline, between dividers.
+List<NativeMenuItem> _inline(List<NativeMenuItem> menu) {
+  final rows = <NativeMenuItem>[];
+  void divide() {
+    if (rows.isNotEmpty && !rows.last.isDivider) rows.add(const NativeMenuItem.divider());
+  }
+
+  void add(List<NativeMenuItem> items) {
+    for (final item in items) {
+      if (item.children case final children?) {
+        divide();
+        add(children);
+        divide();
+      } else {
+        rows.add(item);
+      }
+    }
+  }
+
+  add(menu);
+  while (rows.isNotEmpty && rows.last.isDivider) {
+    rows.removeLast();
+  }
+  return rows;
 }
 
 class _FallbackMenuRow extends StatelessWidget {

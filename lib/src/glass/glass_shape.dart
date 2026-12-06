@@ -150,8 +150,7 @@ class _GlassShapeState extends State<GlassShape> {
           },
           widget.onTap == null ? null : () => widget.onTap?.call(),
           onMenu: (index) {
-            final menu = widget.menu;
-            if (menu != null && index < menu.length) menu[index].onSelected?.call();
+            NativeMenuItem.at(widget.menu, index)?.onSelected?.call();
           },
         )
         // The native view may be created after geometry for this id was
