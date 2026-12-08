@@ -27,6 +27,10 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
   /// No glass at all (`GlassStyle.none`): the effect stays nil while shown.
   private var plain = false
   private let stack = UIStackView()
+  /// A plain shape's flat fill in its tint: a capsule or the shape's corners,
+  /// shown and hidden with the shape (a selection platter, say).
+  private let fill = UIView()
+  private var fillRadius: CGFloat?
   private let imageView = UIImageView()
   private let label = UILabel()
   private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
@@ -53,6 +57,13 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
     self.id = id
     super.init(effect: nil)
     cornerConfiguration = .capsule()
+
+    fill.isUserInteractionEnabled = false
+    fill.frame = contentView.bounds
+    fill.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    fill.layer.cornerCurve = .continuous
+    fill.alpha = 0
+    contentView.insertSubview(fill, at: 0)
 
     stack.axis = .horizontal
     stack.alignment = .center
@@ -81,6 +92,9 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
     glass = g
     plain = c.plain
     if isShown { effect = plain ? nil : g }
+    fill.backgroundColor = c.plain ? c.tint : nil
+    fillRadius = c.cornerRadius
+    setNeedsLayout()
 
     let menu = NativeMenu.make(c.menu, id: "\(id)", title: c.menuTitle) { [weak self] item in
       guard let self, let index = Int(item.components(separatedBy: ".menu").last ?? "") else { return }
@@ -147,6 +161,7 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
     UIView.animate(withDuration: visible ? 0.3 : 0.2) {
       self.effect = visible && !self.plain ? self.glass : nil
       self.stack.alpha = visible ? 1 : 0
+      self.fill.alpha = visible ? 1 : 0
       self.searchField?.alpha = visible ? 1 : 0
       self.segmentHost?.alpha = visible ? 1 : 0
     }
@@ -159,6 +174,7 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
     UIView.animate(withDuration: 0.2, animations: {
       self.effect = nil
       self.stack.alpha = 0
+      self.fill.alpha = 0
       self.searchField?.alpha = 0
       self.segmentHost?.alpha = 0
     }, completion: { _ in completion() })
@@ -275,6 +291,8 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
   override func layoutSubviews() {
     super.layoutSubviews()
     layoutSegments()
+    let capsule = min(bounds.width, bounds.height) / 2
+    fill.layer.cornerRadius = min(fillRadius ?? capsule, capsule)
   }
 
   // MARK: - Search
