@@ -55,6 +55,7 @@ class GlassShape extends StatefulWidget {
     this.onTap,
     this.menu,
     this.menuTitle,
+    this.hidesInstantly = false,
   });
 
   /// Null fills the incoming constraints on that axis.
@@ -81,6 +82,13 @@ class GlassShape extends StatefulWidget {
 
   /// Heads [menu], as UIKit draws a menu's title.
   final String? menuTitle;
+
+  /// Whether the shape, when it hides (its route covered, painted at no
+  /// opacity, hidden), goes at once instead of dematerializing over 0.2 s:
+  /// for a button that Flutter content grows out of (a popover from its
+  /// button), which would otherwise be seen over that content as it goes.
+  /// Showing again still materializes.
+  final bool hidesInstantly;
 
   @override
   State<GlassShape> createState() => _GlassShapeState();
@@ -176,6 +184,7 @@ class _GlassShapeState extends State<GlassShape> {
     final anchor = _GlassAnchor(
       shapeId: _id,
       shouldShow: visible,
+      hidesInstantly: widget.hidesInstantly,
       child: SizedBox(width: widget.width ?? double.infinity, height: widget.height ?? double.infinity),
     );
     return Semantics(
@@ -197,18 +206,26 @@ class _GlassShapeState extends State<GlassShape> {
 }
 
 class _GlassAnchor extends SingleChildRenderObjectWidget {
-  const _GlassAnchor({required this.shapeId, required this.shouldShow, super.child});
+  const _GlassAnchor({
+    required this.shapeId,
+    required this.shouldShow,
+    required this.hidesInstantly,
+    super.child,
+  });
 
   final int shapeId;
   final bool shouldShow;
+  final bool hidesInstantly;
 
   @override
   RenderGlassAnchor createRenderObject(BuildContext context) =>
-      RenderGlassAnchor(shapeId: shapeId, shouldShow: shouldShow);
+      RenderGlassAnchor(shapeId: shapeId, shouldShow: shouldShow, hidesInstantly: hidesInstantly);
 
   @override
   void updateRenderObject(BuildContext context, RenderGlassAnchor renderObject) {
-    renderObject.shouldShow = shouldShow;
+    renderObject
+      ..shouldShow = shouldShow
+      ..hidesInstantly = hidesInstantly;
   }
 }
 

@@ -290,6 +290,7 @@ final class GlassLayerView: UIView {
     let count = Int(buf[1])
     guard buf.count >= 2 + count * Self.stride else { return }
     var visibilityChanges: [(GlassShapeView, Bool)] = []
+    var instantHides: [GlassShapeView] = []
     for i in 0..<count {
       let o = 2 + i * Self.stride
       let id = Int(buf[o])
@@ -311,8 +312,17 @@ final class GlassLayerView: UIView {
       let visible = finite && buf[o + 5] > 0.5 && frame.width > 0 && frame.height > 0
       if visible != shape.targetVisible {
         shape.targetVisible = visible
-        visibilityChanges.append((shape, visible))
+        // -1: hidden at once, in this frame, as Flutter content grows out
+        // of it (no dematerialize to be seen over that content).
+        if !visible && buf[o + 5] < -0.5 {
+          instantHides.append(shape)
+        } else {
+          visibilityChanges.append((shape, visible))
+        }
       }
+    }
+    for shape in instantHides {
+      shape.setVisible(false, animated: false)
     }
     if !visibilityChanges.isEmpty {
       DispatchQueue.main.async {

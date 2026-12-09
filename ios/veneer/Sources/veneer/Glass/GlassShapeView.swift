@@ -154,16 +154,23 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
 
   /// Materialize / dematerialize by animating `effect`, never `alpha`:
   /// a `UIVisualEffectView` with alpha < 1 renders incorrectly.
-  func setVisible(_ visible: Bool) {
+  /// [animated] false changes it at once (a shape Flutter content grows
+  /// out of, hidden as it starts).
+  func setVisible(_ visible: Bool, animated: Bool = true) {
     guard visible != isShown else { return }
     isShown = visible
     if !visible { searchField?.resignFirstResponder() }
-    UIView.animate(withDuration: visible ? 0.3 : 0.2) {
+    let apply = {
       self.effect = visible && !self.plain ? self.glass : nil
       self.stack.alpha = visible ? 1 : 0
       self.fill.alpha = visible ? 1 : 0
       self.searchField?.alpha = visible ? 1 : 0
       self.segmentHost?.alpha = visible ? 1 : 0
+    }
+    if animated {
+      UIView.animate(withDuration: visible ? 0.3 : 0.2, animations: apply)
+    } else {
+      UIView.performWithoutAnimation(apply)
     }
   }
 

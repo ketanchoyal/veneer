@@ -17,7 +17,7 @@ import '../core/veneer_bridge.dart';
 /// layers and never re-paints the anchor itself.
 ///
 /// Buffer layout — `[frameNumber, count, shape * count]`, each shape:
-///   0 id · 1–4 rect LTWH · 5 visible · 6 clip id · 7 clip flags (1 rect, 2 rrect)
+///   0 id · 1–4 rect LTWH · 5 visible (1; hidden 0, or -1 at once) · 6 clip id · 7 clip flags (1 rect, 2 rrect)
 ///   8–11 clip rect LTWH · 12–15 clip rrect LTWH · 16–19 radii TL TR BR BL
 ///
 /// One extra entry, id [composerHostId], carries how far the active
@@ -31,6 +31,18 @@ class GlassCoordinator {
   }
 
   static final GlassCoordinator instance = GlassCoordinator._();
+
+  /// Whether every shape that hides goes at once, as each with
+  /// `GlassShape.hidesInstantly` does: for an app's chrome while Flutter
+  /// content grows out of one of its shapes (a popover from its button),
+  /// so none of it is seen dematerializing over that content.
+  bool get hidesInstantly => _hidesInstantly;
+  bool _hidesInstantly = false;
+  set hidesInstantly(bool value) {
+    if (value == _hidesInstantly) return;
+    _hidesInstantly = value;
+    markDirty();
+  }
 
   static const int stride = 20;
   static const int composerHostId = -1;
@@ -116,7 +128,12 @@ class GlassCoordinator {
           continue;
         }
         _put(frame, o + 1, g.rect);
-        frame[o + 5] = anchor.shouldShow && g.painted && !g.fullyClipped ? 1 : 0;
+        // 1 shown; hidden, 0 dematerializes and -1 goes at once.
+        frame[o + 5] = anchor.shouldShow && g.painted && !g.fullyClipped
+            ? 1
+            : anchor.hidesInstantly || _hidesInstantly
+            ? -1
+            : 0;
         frame[o + 6] = g.clipId.toDouble();
         var flags = 0;
         if (g.clipRect case final clip? when clip.isFinite) {
@@ -162,8 +179,9 @@ class GlassCoordinator {
 /// Invisible render box that marks where a native glass shape should be.
 /// Paints nothing: the glass is drawn by UIKit above the Flutter surface.
 class RenderGlassAnchor extends RenderProxyBox {
-  RenderGlassAnchor({required this.shapeId, required bool shouldShow})
-    : _shouldShow = shouldShow; // ignore: prefer_initializing_formals
+  RenderGlassAnchor({required this.shapeId, required bool shouldShow, bool hidesInstantly = false})
+    : _shouldShow = shouldShow, // ignore: prefer_initializing_formals
+      _hidesInstantly = hidesInstantly; // ignore: prefer_initializing_formals
 
   final int shapeId;
 
@@ -172,6 +190,16 @@ class RenderGlassAnchor extends RenderProxyBox {
   set shouldShow(bool value) {
     if (value == _shouldShow) return;
     _shouldShow = value;
+    GlassCoordinator.instance.markDirty();
+  }
+
+  /// Whether the shape goes at once when it hides (see
+  /// `GlassShape.hidesInstantly`).
+  bool get hidesInstantly => _hidesInstantly;
+  bool _hidesInstantly;
+  set hidesInstantly(bool value) {
+    if (value == _hidesInstantly) return;
+    _hidesInstantly = value;
     GlassCoordinator.instance.markDirty();
   }
 
