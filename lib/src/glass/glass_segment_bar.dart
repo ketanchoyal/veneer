@@ -51,6 +51,7 @@ class GlassSegmentBar extends StatefulWidget {
     this.selectionColor,
     this.style = GlassStyle.regular,
     this.tint,
+    this.systemTabBar = false,
   });
 
   final List<GlassSegment> segments;
@@ -73,6 +74,12 @@ class GlassSegmentBar extends StatefulWidget {
   final Color? selectionColor;
   final GlassStyle style;
   final Color? tint;
+
+  /// On iOS 26, UIKit's segmented control (`UISegmentedControl`) over the
+  /// bar's glass, at its size: its selection platter, the lens a press and
+  /// drag lift out of it, haptics and VoiceOver are UIKit's, as a native
+  /// app's tab strip has them. Elsewhere the replica, as without it.
+  final bool systemTabBar;
 
   /// Space between the capsule's edge and the outer segments.
   static const double padding = 4;
@@ -118,6 +125,7 @@ class _GlassSegmentBarState extends State<GlassSegmentBar> {
         old.selectionColor != widget.selectionColor ||
         old.style != widget.style ||
         old.tint != widget.tint ||
+        old.systemTabBar != widget.systemTabBar ||
         !_sameSegments(old.segments, widget.segments)) {
       _configure();
     }
@@ -146,6 +154,7 @@ class _GlassSegmentBarState extends State<GlassSegmentBar> {
               'selected': widget.selectedIndex,
               'iconSize': widget.iconSize,
               'padding': GlassSegmentBar.padding,
+              'system': widget.systemTabBar,
               'foreground': widget.foreground?.toARGB32(),
               'selectedForeground': widget.selectedForeground?.toARGB32(),
               'selectionColor': widget.selectionColor?.toARGB32(),

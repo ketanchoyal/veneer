@@ -49,6 +49,9 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
   private var segmentButtons: [UIButton] = []
   private let selectionView = UIView()
   private var segments: GlassSegmentsConfig?
+  /// UIKit's segmented control, when the segments ask for it (`system`):
+  /// its selection platter and the lens a press and drag lift are UIKit's.
+  private var systemBar: UISegmentedControl?
 
   /// Default for glyphs and SVGs: matches an SF Symbol at the body text style.
   private static let iconSize: CGFloat = 22
@@ -209,6 +212,12 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
   }
 
   private func applySegments(_ config: GlassSegmentsConfig?) {
+    if let config, config.system {
+      applySystemBar(config)
+      return
+    }
+    systemBar?.removeFromSuperview()
+    systemBar = nil
     guard let config else {
       segmentHost?.removeFromSuperview()
       segmentHost = nil
@@ -254,6 +263,11 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
         host.addSubview(button)
         return button
       }
+      // In place at once: new buttons drawn before the next layout would
+      // show for a frame at zero size, the icons in a heap.
+      if previous != nil, !host.bounds.isEmpty {
+        UIView.performWithoutAnimation { layoutSegments() }
+      }
     }
 
     selectionView.backgroundColor = config.selectionColor ?? Self.defaultSelectionColor
@@ -274,6 +288,72 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
       ) { self.layoutSegments() }
     } else {
       setNeedsLayout()
+    }
+  }
+
+  /// UIKit's segmented control over the shape's glass, edge to edge, so
+  /// its track is the shape's capsule and its platter sits inside it: its
+  /// selection platter, and the lens a press and drag lift out of it (iOS
+  /// 26), are UIKit's; a pick comes back as a segment, and a tap on the
+  /// selected one too.
+  private func applySystemBar(_ config: GlassSegmentsConfig) {
+    segmentHost?.removeFromSuperview()
+    segmentHost = nil
+    segmentButtons = []
+    stack.isHidden = true
+    let previous = segments
+    segments = config
+    let bar = systemBar ?? {
+      let bar = UISegmentedControl()
+      bar.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      // The track is the shape's glass, not a fill of its own. (A
+      // background image would turn off the selection platter and lens.)
+      bar.backgroundColor = .clear
+      bar.addAction(UIAction { [weak self] _ in
+        guard let self, let bar = self.systemBar else { return }
+        self.onSegment?(self.id, bar.selectedSegmentIndex)
+      }, for: .valueChanged)
+      // A tap on the selected segment, which UIKit does not report.
+      let reselect = UITapGestureRecognizer(target: self, action: #selector(handleSystemReselect(_:)))
+      reselect.cancelsTouchesInView = false
+      bar.addGestureRecognizer(reselect)
+      contentView.addSubview(bar)
+      systemBar = bar
+      return bar
+    }()
+    bar.frame = contentView.bounds
+    if previous?.signature != config.signature || bar.numberOfSegments != config.items.count {
+      bar.removeAllSegments()
+      for (index, item) in config.items.enumerated() {
+        let image = item.icon.flatMap {
+          NativeIconRenderer.shared.image(for: $0, pointSize: config.iconSize)
+        }?.withRenderingMode(.alwaysTemplate)
+        if let image {
+          bar.insertSegment(with: image, at: index, animated: false)
+        } else {
+          bar.insertSegment(withTitle: item.label, at: index, animated: false)
+        }
+      }
+    }
+    bar.selectedSegmentTintColor = config.selectionColor
+      ?? UIColor(white: 0, alpha: 0.32)
+    let normal = config.foreground ?? .secondaryLabel
+    let selected = config.selectedForeground ?? .white
+    bar.setTitleTextAttributes([.foregroundColor: normal], for: .normal)
+    bar.setTitleTextAttributes([.foregroundColor: selected], for: .selected)
+    bar.tintColor = normal
+    if bar.selectedSegmentIndex != config.selected {
+      bar.selectedSegmentIndex = config.items.indices.contains(config.selected)
+        ? config.selected : UISegmentedControl.noSegment
+    }
+  }
+
+  @objc private func handleSystemReselect(_ tap: UITapGestureRecognizer) {
+    guard let bar = systemBar, let config = segments, bar.numberOfSegments > 0 else { return }
+    let width = bar.bounds.width / CGFloat(bar.numberOfSegments)
+    let index = min(max(Int(tap.location(in: bar).x / width), 0), bar.numberOfSegments - 1)
+    if index == config.selected, index == bar.selectedSegmentIndex {
+      onSegment?(id, index)
     }
   }
 
@@ -298,6 +378,9 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
   override func layoutSubviews() {
     super.layoutSubviews()
     layoutSegments()
+    if let bar = systemBar, segments != nil {
+      bar.frame = contentView.bounds
+    }
     let capsule = min(bounds.width, bounds.height) / 2
     fill.layer.cornerRadius = min(fillRadius ?? capsule, capsule)
   }

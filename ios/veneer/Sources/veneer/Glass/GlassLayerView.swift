@@ -57,6 +57,9 @@ struct GlassSegmentsConfig {
   var foreground: UIColor?
   var selectedForeground: UIColor?
   var selectionColor: UIColor?
+  /// UIKit's own tab bar (`UITabBar`) in the capsule's place, its glass,
+  /// selection and lens UIKit's, instead of the buttons and highlight.
+  var system: Bool
   /// Identifies the item contents, so buttons are rebuilt only when they change.
   var signature: String
 
@@ -69,8 +72,9 @@ struct GlassSegmentsConfig {
     foreground = (args["foreground"] as? NSNumber).map(UIColor.init(argb:))
     selectedForeground = (args["selectedForeground"] as? NSNumber).map(UIColor.init(argb:))
     selectionColor = (args["selectionColor"] as? NSNumber).map(UIColor.init(argb:))
+    system = (args["system"] as? Bool) ?? false
     signature = raw.map { "\($0["icon"] ?? "")|\($0["label"] ?? "")" }.joined(separator: ";")
-      + "|\(iconSize)"
+      + "|\(iconSize)|\(system)"
   }
 }
 
