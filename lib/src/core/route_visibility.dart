@@ -18,10 +18,23 @@ bool isRouteOnTop(BuildContext context) {
   while (current != null) {
     final route = ModalRoute.of(current);
     if (route == null) return true;
-    if (!route.isCurrent && !_onlyOtherPanesAbove(route, pane)) return false;
+    if (!route.isCurrent && !_onlyOtherPanesAbove(route, pane) && !onlyClearRoutesAbove(route)) return false;
     current = route.navigator?.context;
   }
   return true;
+}
+
+/// Whether every route above [route] in its navigator is a
+/// [NativeGlassClearRoute], so [route]'s page is still the one on screen
+/// (false for the route on top, and when its navigator has no
+/// `VeneerNavigatorObserver` to tell).
+bool onlyClearRoutesAbove(Route<dynamic> route) {
+  final navigator = route.navigator;
+  final stack = navigator == null ? null : _stacks[navigator];
+  if (stack == null) return false;
+  final index = stack.indexOf(route);
+  if (index < 0 || index == stack.length - 1) return false;
+  return stack.skip(index + 1).every((above) => above is NativeGlassClearRoute);
 }
 
 bool _onlyOtherPanesAbove(Route<dynamic> route, String? pane) {

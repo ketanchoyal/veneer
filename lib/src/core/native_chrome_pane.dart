@@ -48,3 +48,15 @@ mixin NativePaneRoute<T> on ModalRoute<T> {
   /// whole screen (a narrow layout, say).
   String? get nativePane;
 }
+
+/// A route that leaves the native glass under it on screen: a presentation
+/// over part of the page, such as a popover or a sheet growing out of a
+/// button, that hides the glass it overlaps itself (iOS's glass is drawn
+/// over the Flutter view, so glass under it would show through).
+///
+/// While only such routes sit above a page, the page stays the one on
+/// screen for [isRouteOnTop]: its glass shapes, segment bars and search
+/// fields stay up. The route's navigator needs a `VeneerNavigatorObserver`
+/// to tell which routes sit above a page; without one the page is covered,
+/// as by any route.
+mixin NativeGlassClearRoute<T> on ModalRoute<T> {}

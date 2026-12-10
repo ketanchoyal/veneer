@@ -50,6 +50,7 @@ export 'src/controls/native_switch.dart';
 export 'src/core/fallback_scope.dart' show VeneerFallbackScope, useNativeLayer;
 export 'src/core/fallback_style.dart' show VeneerFallbackStyle;
 export 'src/core/native_chrome_pane.dart';
+export 'src/core/route_visibility.dart' show onlyClearRoutesAbove;
 export 'src/core/native_icon.dart';
 export 'src/core/native_menu.dart' show NativeMenuItem;
 export 'src/core/veneer_bridge.dart' show SheetRequestHandler, VeneerBridge, VeneerTransport;
