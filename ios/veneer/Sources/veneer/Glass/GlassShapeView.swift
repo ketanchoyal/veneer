@@ -175,10 +175,15 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
       self.segmentHost?.alpha = visible ? 1 : 0
       self.systemBar?.alpha = visible ? 1 : 0
     }
+    // Hidden outright once faded: on iOS 26.0 a glass container goes on
+    // drawing a shape whose effect is gone, as a blank capsule.
+    if visible { isHidden = false }
+    let hideIfStillHidden = { (_: Bool) in if !self.isShown { self.isHidden = true } }
     if animated {
-      UIView.animate(withDuration: visible ? 0.3 : 0.2, animations: apply)
+      UIView.animate(withDuration: visible ? 0.3 : 0.2, animations: apply, completion: hideIfStillHidden)
     } else {
       UIView.performWithoutAnimation(apply)
+      hideIfStillHidden(true)
     }
   }
 

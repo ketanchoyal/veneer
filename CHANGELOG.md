@@ -8,6 +8,8 @@
 - **Segment bar:** with `systemTabBar`, the control hides with its glass (an open accessory).
 - **Menus:** `NativeMenuItem.iconColor` draws a row's icon in a colour of its own.
 - **Alerts:** `showNativeAlert(glassTint:)` washes the alert's glass in a colour.
+- **Glass:** a hidden shape is hidden outright once it has faded: on iOS 26.0 its glass container
+  went on drawing it as a blank capsule.
 
 ## 0.25.6
 
