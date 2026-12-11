@@ -312,6 +312,40 @@ enum NativeAlert {
       if (item["preferred"] as? Bool) == true { alert.preferredAction = action }
     }
     if let tint = (args["tint"] as? NSNumber).map(UIColor.init(argb:)) { alert.view.tintColor = tint }
-    presenter.present(alert, animated: true)
+    let glassTint = (args["glassTint"] as? NSNumber).map(UIColor.init(argb:))
+    // UIKit's alert glass is its own (no `UIGlassEffect` an app can tint),
+    // so a wash of [glassTint] goes just over it, under the text and the
+    // buttons, in its shape: as it starts to present, or once it has where
+    // UIKit had not built it yet. Nothing where UIKit builds it otherwise.
+    presenter.present(alert, animated: true) {
+      if let glassTint { Self.wash(alert.view, glassTint) }
+    }
+    if let glassTint { Self.wash(alert.view, glassTint) }
   }
+
+  private static let washTag = 0x7EE7A1
+
+  /// [tint] over the alert's glass in [view], if it is found.
+  private static func wash(_ view: UIView, _ tint: UIColor) {
+    guard let background = firstView(in: view, named: "AlertBackground"),
+          let container = background.superview,
+          container.viewWithTag(washTag) == nil else { return }
+    let wash = UIView(frame: background.frame)
+    wash.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    wash.backgroundColor = tint
+    wash.isUserInteractionEnabled = false
+    wash.tag = washTag
+    wash.layer.cornerRadius = background.layer.cornerRadius > 0 ? background.layer.cornerRadius : 34
+    wash.layer.cornerCurve = .continuous
+    container.insertSubview(wash, aboveSubview: background)
+  }
+
+  private static func firstView(in view: UIView, named part: String) -> UIView? {
+    if NSStringFromClass(type(of: view)).contains(part) { return view }
+    for child in view.subviews {
+      if let found = firstView(in: child, named: part) { return found }
+    }
+    return nil
+  }
+
 }

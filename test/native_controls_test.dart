@@ -303,6 +303,7 @@ void main() {
       'title': 'Delete?',
       'message': 'This can\'t be undone.',
       'tint': 0xFF5047B8,
+      'glassTint': null,
       'actions': [
         {'title': 'Delete', 'style': 'destructive', 'preferred': true},
         {'title': 'Cancel', 'style': 'cancel', 'preferred': false},

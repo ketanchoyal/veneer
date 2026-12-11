@@ -22,7 +22,7 @@ class NativeAlertAction {
 ///
 /// On iOS 26 it is UIKit's `UIAlertController`, presented over whatever the
 /// app or sheet is showing; [tint] colours its buttons (e.g. a brand colour
-/// for the preferred action). Only one action can be
+/// for the preferred action), [glassTint] washes its glass in a colour. Only one action can be
 /// [NativeAlertActionStyle.cancel]; extras become normal actions. Elsewhere
 /// (Android, iOS 15–25, or under a [VeneerFallbackScope]) it is Flutter's
 /// [CupertinoAlertDialog].
@@ -32,6 +32,7 @@ Future<int?> showNativeAlert({
   String? message,
   required List<NativeAlertAction> actions,
   Color? tint,
+  Color? glassTint,
 }) async {
   final bridge = VeneerBridge.instance;
   if (useNativeLayer(context)) {
@@ -39,6 +40,7 @@ Future<int?> showNativeAlert({
       'title': title,
       'message': message,
       'tint': tint?.toARGB32(),
+      'glassTint': glassTint?.toARGB32(),
       'actions': [
         for (final action in actions)
           {'title': action.title, 'style': action.style.name, 'preferred': action.preferred},

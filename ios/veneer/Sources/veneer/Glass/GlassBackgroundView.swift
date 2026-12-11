@@ -60,6 +60,7 @@ private final class GlassBackgroundPlatformView: NSObject, FlutterPlatformView {
       glassView.cornerConfiguration = .capsule()
     }
     glassView.isUserInteractionEnabled = tappable
+    glassView.overrideUserInterfaceStyle = GlassShapeConfig.style(args["appearance"])
     super.init()
     if tappable {
       glassView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))

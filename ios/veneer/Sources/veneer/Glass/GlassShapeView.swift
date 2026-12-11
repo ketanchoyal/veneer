@@ -89,6 +89,10 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
   required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
   func apply(_ c: GlassShapeConfig) {
+    // Light or dark glass, its content too, as the app asks.
+    if overrideUserInterfaceStyle != c.appearance { overrideUserInterfaceStyle = c.appearance }
+    // The layer then places it in a container of this appearance: iOS draws
+    // a container's glass in the container's appearance.
     let g = UIGlassEffect(style: c.clear ? .clear : .regular)
     g.tintColor = c.tint
     g.isInteractive = c.interactive && c.search == nil && c.segments == nil
@@ -169,6 +173,7 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
       self.fill.alpha = visible ? 1 : 0
       self.searchField?.alpha = visible ? 1 : 0
       self.segmentHost?.alpha = visible ? 1 : 0
+      self.systemBar?.alpha = visible ? 1 : 0
     }
     if animated {
       UIView.animate(withDuration: visible ? 0.3 : 0.2, animations: apply)
@@ -187,6 +192,7 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
       self.fill.alpha = 0
       self.searchField?.alpha = 0
       self.segmentHost?.alpha = 0
+      self.systemBar?.alpha = 0
     }, completion: { _ in completion() })
   }
 
@@ -309,6 +315,8 @@ final class GlassShapeView: UIVisualEffectView, UITextFieldDelegate {
       // The track is the shape's glass, not a fill of its own. (A
       // background image would turn off the selection platter and lens.)
       bar.backgroundColor = .clear
+      // Shown and hidden with the shape, as its other content is.
+      bar.alpha = isShown ? 1 : 0
       bar.addAction(UIAction { [weak self] _ in
         guard let self, let bar = self.systemBar else { return }
         self.onSegment?(self.id, bar.selectedSegmentIndex)

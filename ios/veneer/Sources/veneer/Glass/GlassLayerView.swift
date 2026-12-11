@@ -23,8 +23,12 @@ struct GlassShapeConfig {
   var search: GlassSearchConfig?
   /// Turns the shape into a row of tappable segments with a highlight.
   var segments: GlassSegmentsConfig?
+  /// Light or dark glass whatever the system's appearance (`nil`: the
+  /// system's).
+  var appearance: UIUserInterfaceStyle
 
   init(_ args: [String: Any]) {
+    appearance = GlassShapeConfig.style(args["appearance"])
     id = (args["id"] as? NSNumber)?.intValue ?? -1
     group = (args["group"] as? NSNumber)?.intValue ?? 0
     clear = (args["style"] as? String) == "clear"
@@ -40,6 +44,15 @@ struct GlassShapeConfig {
     menuTitle = args["menuTitle"] as? String
     search = (args["search"] as? [String: Any]).map(GlassSearchConfig.init)
     segments = (args["segments"] as? [String: Any]).map(GlassSegmentsConfig.init)
+  }
+
+  /// `light` or `dark` as an interface style; anything else the system's.
+  static func style(_ value: Any?) -> UIUserInterfaceStyle {
+    switch value as? String {
+    case "light": .light
+    case "dark": .dark
+    default: .unspecified
+    }
   }
 }
 
@@ -224,8 +237,9 @@ final class GlassLayerView: UIView {
       shapes[config.id] = view
       return view
     }()
-    place(shape, group: config.group, clip: shape.clipId)
     shape.apply(config)
+    // After apply: the shape's appearance picks its container.
+    place(shape, group: config.group, clip: shape.clipId)
   }
 
   func searchCommand(id: Int, command: String) {
@@ -253,11 +267,11 @@ final class GlassLayerView: UIView {
   /// needed, and drops the scope/group it leaves if that empties them.
   /// Only adds/removes subviews — safe inside the FFI call.
   private func place(_ shape: GlassShapeView, group groupId: Int, clip clipId: Int) {
-    let scope = group(for: groupId).scope(for: clipId)
+    let scope = group(for: groupId).scope(for: clipId, appearance: shape.overrideUserInterfaceStyle)
     guard shape.superview !== scope.contentView else { return }
     let wasPlaced = shape.superview != nil
     let previousGroup = wasPlaced ? groups[shape.groupId] : nil
-    let previousScope = previousGroup?.scopes[shape.clipId]
+    let previousScope = scopeOf(shape)
     scope.contentView.addSubview(shape)
     shape.groupId = groupId
     shape.clipId = clipId
@@ -265,9 +279,16 @@ final class GlassLayerView: UIView {
     if let previousGroup, previousGroup.config.id != groupId { dropIfEmpty(previousGroup) }
   }
 
+  /// The glass container [shape] is in, if any.
+  private func scopeOf(_ shape: GlassShapeView) -> GlassClipScopeView? {
+    var view = shape.superview
+    while let current = view, !(current is GlassClipScopeView) { view = current.superview }
+    return view as? GlassClipScopeView
+  }
+
   private func detach(_ shape: GlassShapeView) {
     let group = groups[shape.groupId]
-    let scope = group?.scopes[shape.clipId]
+    let scope = scopeOf(shape)
     shape.removeFromSuperview()
     if let group, let scope { group.dropIfEmpty(scope) }
     if let group { dropIfEmpty(group) }
@@ -307,7 +328,7 @@ final class GlassLayerView: UIView {
       guard let shape = shapes[id], shape.superview != nil else { continue }
       let clipId = Int(buf[o + 6])
       if clipId != shape.clipId { place(shape, group: shape.groupId, clip: clipId) }
-      if clipId != 0 { groups[shape.groupId]?.scopes[clipId]?.setClip(ShapeClip(buf, at: o + 7)) }
+      if clipId != 0 { scopeOf(shape)?.setClip(ShapeClip(buf, at: o + 7)) }
 
       let frame = CGRect(x: buf[o + 1], y: buf[o + 2], width: buf[o + 3], height: buf[o + 4])
       // `setFrame:` raises on NaN/infinite geometry; keep the last frame.
@@ -344,7 +365,7 @@ final class GlassLayerView: UIView {
       "shapesWithFrame": shapes.values.filter { $0.frame.width > 0 }.count,
       "groups": groups.count,
       "explicitGroups": groups.values.filter(\.isExplicit).count,
-      "clipScopes": groups.values.reduce(0) { $0 + $1.scopes.keys.filter { $0 != 0 }.count },
+      "clipScopes": groups.values.reduce(0) { $0 + $1.scopes.keys.filter { $0.clip != 0 }.count },
     ]
   }
 
@@ -375,7 +396,14 @@ final class GlassGroupView: UIView {
   var config: GlassGroupConfig
   let sequence: Int
   var isExplicit = false
-  private(set) var scopes: [Int: GlassClipScopeView] = [:]
+  /// One container per clip and appearance: iOS draws a container's glass
+  /// in one appearance, so light and dark glass never share one.
+  struct ScopeKey: Hashable {
+    let clip: Int
+    let appearance: Int
+  }
+
+  private(set) var scopes: [ScopeKey: GlassClipScopeView] = [:]
 
   var spacing: CGFloat = 16 {
     didSet { for scope in scopes.values { scope.spacing = spacing } }
@@ -391,20 +419,23 @@ final class GlassGroupView: UIView {
 
   required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-  func scope(for clipId: Int) -> GlassClipScopeView {
-    if let existing = scopes[clipId] { return existing }
+  func scope(for clipId: Int, appearance: UIUserInterfaceStyle = .unspecified) -> GlassClipScopeView {
+    let key = ScopeKey(clip: clipId, appearance: appearance.rawValue)
+    if let existing = scopes[key] { return existing }
     let scope = GlassClipScopeView(clipId: clipId)
+    scope.overrideUserInterfaceStyle = appearance
     scope.spacing = spacing
     scope.frame = bounds
     scope.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    scopes[clipId] = scope
+    scopes[key] = scope
     addSubview(scope)
     return scope
   }
 
   func dropIfEmpty(_ scope: GlassClipScopeView) {
-    guard scope.contentView.subviews.isEmpty, scopes[scope.clipId] === scope else { return }
-    scopes.removeValue(forKey: scope.clipId)
+    let key = ScopeKey(clip: scope.clipId, appearance: scope.overrideUserInterfaceStyle.rawValue)
+    guard scope.contentView.subviews.isEmpty, scopes[key] === scope else { return }
+    scopes.removeValue(forKey: key)
     scope.removeFromSuperview()
   }
 

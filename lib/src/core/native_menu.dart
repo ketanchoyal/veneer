@@ -21,6 +21,7 @@ class NativeMenuItem {
     this.checked = false,
     this.enabled = true,
     this.iconSize,
+    this.iconColor,
   }) : isDivider = false,
        isSection = false,
        children = null;
@@ -35,6 +36,7 @@ class NativeMenuItem {
     this.destructive = false,
     this.enabled = true,
     this.iconSize,
+    this.iconColor,
   }) : isDivider = false,
        isSection = false,
        onSelected = null,
@@ -54,7 +56,8 @@ class NativeMenuItem {
        destructive = false,
        checked = false,
        enabled = true,
-       iconSize = null;
+       iconSize = null,
+       iconColor = null;
 
   /// Separates the items before it from those after, as UIKit's inline menu
   /// sections do.
@@ -67,6 +70,7 @@ class NativeMenuItem {
       checked = false,
       enabled = true,
       iconSize = null,
+      iconColor = null,
       isDivider = true,
       isSection = false,
       children = null;
@@ -92,6 +96,10 @@ class NativeMenuItem {
   /// 20. SF Symbols keep the menu's own symbol size.
   final double? iconSize;
 
+  /// The colour [icon] is drawn in; null for the menu's own (the label's,
+  /// or red for a destructive item).
+  final Color? iconColor;
+
   final bool isDivider;
 
   /// Whether this is a [NativeMenuItem.section].
@@ -110,6 +118,7 @@ class NativeMenuItem {
           if (checked) 'checked': true,
           if (!enabled) 'enabled': false,
           if (iconSize != null) 'iconSize': iconSize,
+          if (iconColor != null) 'iconColor': iconColor!.toARGB32(),
           if (isSection) 'section': true,
           if (children case final children?)
             'children': [for (final item in children) item.encode()],
@@ -272,7 +281,7 @@ class _FallbackMenuRow extends StatelessWidget {
             ],
           ),
         ),
-        if (item.icon case final icon?) NativeIconView(icon, size: item.iconSize ?? 20, color: color),
+        if (item.icon case final icon?) NativeIconView(icon, size: item.iconSize ?? 20, color: item.iconColor ?? color),
       ],
     );
   }

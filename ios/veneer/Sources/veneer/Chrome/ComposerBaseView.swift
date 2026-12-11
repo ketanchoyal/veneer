@@ -354,7 +354,7 @@ class ComposerBaseView: UIView, UITextViewDelegate {
   func textDidChangeLayout() {}
 }
 
-/// `UIMenu` from Dart menu items: `[{title, subtitle?, icon, iconSize?,
+/// `UIMenu` from Dart menu items: `[{title, subtitle?, icon, iconSize?, iconColor?,
 /// destructive, checked?, enabled?, children?, section?}]`. An item with
 /// `children` is a submenu, or with `section` an inline section headed by its
 /// title. Every item, depth-first, takes the next index (submenus, sections
@@ -387,8 +387,12 @@ enum NativeMenu {
         continue
       }
       let size = (item["iconSize"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? iconSize
-      let image = NativeIconDescriptor(item["icon"]).flatMap {
+      var image = NativeIconDescriptor(item["icon"]).flatMap {
         NativeIconRenderer.shared.image(for: $0, pointSize: $0.isSymbol ? nil : size)
+      }
+      // A colour of its own: drawn in it, not tinted by the menu.
+      if let argb = item["iconColor"] as? NSNumber {
+        image = image?.withTintColor(UIColor(argb: argb), renderingMode: .alwaysOriginal)
       }
       let title = item["title"] as? String ?? ""
       if let raw = item["children"] as? [[String: Any]] {

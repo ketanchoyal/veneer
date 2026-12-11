@@ -40,7 +40,7 @@ void main() {
 
     final view = tester.widget<UiKitView>(find.byType(UiKitView));
     expect(view.viewType, 'veneer/glass_background');
-    expect(view.creationParams, {'style': 'regular', 'tint': null, 'cornerRadius': 20.0, 'tappable': false});
+    expect(view.creationParams, {'style': 'regular', 'tint': null, 'appearance': null, 'cornerRadius': 20.0, 'tappable': false});
     expect(view.hitTestBehavior, PlatformViewHitTestBehavior.transparent);
     expect(tester.getSize(find.byType(UiKitView)), const Size(200, 60));
     expect(find.text('dock'), findsOneWidget);

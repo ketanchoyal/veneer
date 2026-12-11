@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Glass:** `brightness` on `GlassShape`, `GlassBackground` and `GlassSegmentBar` makes the glass
+  light or dark whatever the system's appearance. Glass of each appearance is kept in its own
+  container, since iOS draws a container's glass in one appearance.
+- **Segment bar:** with `systemTabBar`, the control hides with its glass (an open accessory).
+- **Menus:** `NativeMenuItem.iconColor` draws a row's icon in a colour of its own.
+- **Alerts:** `showNativeAlert(glassTint:)` washes the alert's glass in a colour.
+
 ## 0.25.6
 
 - **Sheets:** `NativeSheet.expand(context)`, called inside a sheet, moves it to its largest detent and

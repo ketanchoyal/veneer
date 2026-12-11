@@ -47,6 +47,7 @@ class GlassShape extends StatefulWidget {
     this.height,
     this.style = GlassStyle.regular,
     this.tint,
+    this.brightness,
     this.cornerRadius,
     this.icon,
     this.iconSize,
@@ -63,6 +64,10 @@ class GlassShape extends StatefulWidget {
   final double? height;
   final GlassStyle style;
   final Color? tint;
+
+  /// Light or dark glass, whatever the system's appearance; null follows
+  /// the system's (iOS's own glass does by default).
+  final Brightness? brightness;
 
   /// Null means capsule.
   final double? cornerRadius;
@@ -123,6 +128,7 @@ class _GlassShapeState extends State<GlassShape> {
     super.didUpdateWidget(old);
     if (old.style != widget.style ||
         old.tint != widget.tint ||
+        old.brightness != widget.brightness ||
         old.cornerRadius != widget.cornerRadius ||
         old.icon != widget.icon ||
         old.iconSize != widget.iconSize ||
@@ -147,6 +153,7 @@ class _GlassShapeState extends State<GlassShape> {
             'group': _group,
             'style': widget.style.name,
             'tint': widget.tint?.toARGB32(),
+            'appearance': widget.brightness?.name,
             'interactive': widget.onTap != null,
             'cornerRadius': widget.cornerRadius,
             'icon': widget.icon?.encode(),

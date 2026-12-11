@@ -28,6 +28,7 @@ class GlassBackground extends StatefulWidget {
     required this.child,
     this.style = GlassStyle.regular,
     this.tint,
+    this.brightness,
     this.cornerRadius,
     this.onTap,
   }) : assert(style != GlassStyle.none, 'A glass background needs glass');
@@ -35,6 +36,10 @@ class GlassBackground extends StatefulWidget {
   final Widget child;
   final GlassStyle style;
   final Color? tint;
+
+  /// Light or dark glass, whatever the system's appearance; null follows
+  /// the system's (iOS's own glass does by default).
+  final Brightness? brightness;
 
   /// Null means capsule.
   final double? cornerRadius;
@@ -67,6 +72,7 @@ class _GlassBackgroundState extends State<GlassBackground> {
   Map<String, Object?> get _params => {
     'style': widget.style.name,
     'tint': widget.tint?.toARGB32(),
+    'appearance': widget.brightness?.name,
     'cornerRadius': widget.cornerRadius,
     'tappable': widget.onTap != null,
   };

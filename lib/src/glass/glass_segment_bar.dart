@@ -51,6 +51,7 @@ class GlassSegmentBar extends StatefulWidget {
     this.selectionColor,
     this.style = GlassStyle.regular,
     this.tint,
+    this.brightness,
     this.systemTabBar = false,
   });
 
@@ -74,6 +75,10 @@ class GlassSegmentBar extends StatefulWidget {
   final Color? selectionColor;
   final GlassStyle style;
   final Color? tint;
+
+  /// Light or dark glass, whatever the system's appearance; null follows
+  /// the system's (iOS's own glass does by default).
+  final Brightness? brightness;
 
   /// On iOS 26, UIKit's segmented control (`UISegmentedControl`) over the
   /// bar's glass, at its size: its selection platter, the lens a press and
@@ -125,6 +130,7 @@ class _GlassSegmentBarState extends State<GlassSegmentBar> {
         old.selectionColor != widget.selectionColor ||
         old.style != widget.style ||
         old.tint != widget.tint ||
+        old.brightness != widget.brightness ||
         old.systemTabBar != widget.systemTabBar ||
         !_sameSegments(old.segments, widget.segments)) {
       _configure();
@@ -148,6 +154,7 @@ class _GlassSegmentBarState extends State<GlassSegmentBar> {
             'group': _group,
             'style': widget.style.name,
             'tint': widget.tint?.toARGB32(),
+            'appearance': widget.brightness?.name,
             'interactive': true,
             'segments': {
               'items': [for (final segment in widget.segments) segment.encode()],
